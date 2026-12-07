@@ -1,0 +1,726 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>GestureVerse — AI Hand Gesture &amp; IoT Dashboard</title>
+  <style>
+    :root {
+      --bg: #0b1120;
+      --panel: #111a2e;
+      --panel-border: #1e293b;
+      --text: #f1f5f9;
+      --muted: #94a3b8;
+      --accent: #38bdf8;
+      --accent-hover: #0ea5e9;
+      --ok: #22c55e;
+      --warn: #f59e0b;
+      --err: #ef4444;
+      --led-off: #1e293b;
+      --led-on: #22c55e;
+    }
+
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+    }
+
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Inter, sans-serif;
+      background: radial-gradient(circle at top, #13203d 0%, var(--bg) 60%);
+      color: var(--text);
+      min-height: 100vh;
+      padding: 20px;
+    }
+
+    .container {
+      max-width: 1200px;
+      margin: 0 auto;
+      display: flex;
+      flex-direction: column;
+      gap: 20px;
+    }
+
+    header {
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: space-between;
+      align-items: center;
+      gap: 14px;
+      background: var(--panel);
+      border: 1px solid var(--panel-border);
+      border-radius: 16px;
+      padding: 18px 24px;
+    }
+
+    .brand h1 {
+      font-size: 1.65rem;
+      font-weight: 700;
+      letter-spacing: -0.02em;
+    }
+
+    .brand p {
+      font-size: 0.9rem;
+      color: var(--muted);
+      margin-top: 2px;
+    }
+
+    .status-bar {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 10px;
+      align-items: center;
+    }
+
+    .badge {
+      display: inline-flex;
+      align-items: center;
+      gap: 7px;
+      padding: 7px 12px;
+      border-radius: 999px;
+      font-size: 0.82rem;
+      font-weight: 600;
+      background: #0f172a;
+      border: 1px solid var(--panel-border);
+    }
+
+    .dot {
+      width: 9px;
+      height: 9px;
+      border-radius: 50%;
+      background: var(--muted);
+    }
+
+    .dot.ok { background: var(--ok); box-shadow: 0 0 8px var(--ok); }
+    .dot.warn { background: var(--warn); box-shadow: 0 0 8px var(--warn); }
+    .dot.err { background: var(--err); box-shadow: 0 0 8px var(--err); }
+
+    .grid {
+      display: grid;
+      grid-template-columns: 1.2fr 0.8fr;
+      gap: 20px;
+    }
+
+    @media (max-width: 900px) {
+      .grid { grid-template-columns: 1fr; }
+    }
+
+    .card {
+      background: var(--panel);
+      border: 1px solid var(--panel-border);
+      border-radius: 16px;
+      padding: 20px;
+      display: flex;
+      flex-direction: column;
+      gap: 16px;
+    }
+
+    .card-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 10px;
+    }
+
+    .card-title {
+      font-size: 1.05rem;
+      font-weight: 600;
+    }
+
+    .video-wrap {
+      position: relative;
+      width: 100%;
+      aspect-ratio: 4 / 3;
+      background: #050914;
+      border-radius: 12px;
+      overflow: hidden;
+      border: 1px solid var(--panel-border);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+
+    video {
+      width: 100%;
+      height: 100%;
+      object-fit: cover;
+      transform: scaleX(-1);
+    }
+
+    .video-placeholder {
+      position: absolute;
+      text-align: center;
+      color: var(--muted);
+      padding: 20px;
+      font-size: 0.95rem;
+    }
+
+    .controls {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 12px;
+      align-items: center;
+    }
+
+    button {
+      border: none;
+      border-radius: 10px;
+      padding: 10px 18px;
+      font-size: 0.92rem;
+      font-weight: 600;
+      cursor: pointer;
+      transition: transform 0.1s ease, background 0.15s ease, opacity 0.15s ease;
+    }
+
+    button:active { transform: scale(0.98); }
+    button:disabled { opacity: 0.5; cursor: not-allowed; }
+
+    .btn-primary {
+      background: var(--accent);
+      color: #082f49;
+    }
+
+    .btn-primary:hover:not(:disabled) { background: var(--accent-hover); }
+
+    .btn-danger {
+      background: #ef4444;
+      color: #fff;
+    }
+
+    .btn-danger:hover:not(:disabled) { background: #dc2626; }
+
+    .btn-secondary {
+      background: #1e293b;
+      color: var(--text);
+      padding: 8px 14px;
+      font-size: 0.84rem;
+    }
+
+    .btn-secondary:hover:not(:disabled) { background: #334155; }
+
+    .gesture-box {
+      background: #0b1324;
+      border: 1px solid var(--panel-border);
+      border-radius: 12px;
+      padding: 18px;
+    }
+
+    .gesture-label {
+      font-size: 0.8rem;
+      text-transform: uppercase;
+      letter-spacing: 0.08em;
+      color: var(--muted);
+    }
+
+    .gesture-value {
+      font-size: 1.9rem;
+      font-weight: 700;
+      margin-top: 6px;
+      color: var(--accent);
+    }
+
+    .conf-row {
+      display: flex;
+      justify-content: space-between;
+      font-size: 0.88rem;
+      color: var(--muted);
+      margin-top: 12px;
+    }
+
+    .progress-track {
+      width: 100%;
+      height: 8px;
+      background: #1e293b;
+      border-radius: 999px;
+      overflow: hidden;
+      margin-top: 6px;
+    }
+
+    .progress-fill {
+      height: 100%;
+      width: 0%;
+      background: linear-gradient(90deg, var(--accent), var(--ok));
+      transition: width 0.15s ease;
+    }
+
+    .leds-grid {
+      display: grid;
+      grid-template-columns: repeat(4, 1fr);
+      gap: 12px;
+    }
+
+    .led-item {
+      background: #0b1324;
+      border: 1px solid var(--panel-border);
+      border-radius: 12px;
+      padding: 14px 8px;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .led-bulb {
+      width: 26px;
+      height: 26px;
+      border-radius: 50%;
+      background: var(--led-off);
+      border: 2px solid #334155;
+      transition: all 0.2s ease;
+    }
+
+    .led-bulb.on {
+      background: var(--led-on);
+      border-color: #86efac;
+      box-shadow: 0 0 16px rgba(34, 197, 94, 0.75);
+    }
+
+    .led-name {
+      font-size: 0.8rem;
+      color: var(--muted);
+      font-weight: 600;
+    }
+
+    .mapping-list {
+      display: grid;
+      grid-template-columns: repeat(2, 1fr);
+      gap: 8px;
+      font-size: 0.82rem;
+      color: var(--muted);
+    }
+
+    .mapping-item {
+      background: #0b1324;
+      border: 1px solid var(--panel-border);
+      border-radius: 8px;
+      padding: 8px 10px;
+      display: flex;
+      justify-content: space-between;
+    }
+
+    .table-wrap {
+      overflow-x: auto;
+      max-height: 280px;
+      overflow-y: auto;
+    }
+
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: 0.88rem;
+    }
+
+    th, td {
+      text-align: left;
+      padding: 10px 12px;
+      border-bottom: 1px solid var(--panel-border);
+    }
+
+    th {
+      color: var(--muted);
+      font-weight: 600;
+      position: sticky;
+      top: 0;
+      background: var(--panel);
+    }
+
+    .error-banner {
+      display: none;
+      background: rgba(239, 68, 68, 0.14);
+      border: 1px solid rgba(239, 68, 68, 0.4);
+      color: #fecaca;
+      padding: 10px 14px;
+      border-radius: 10px;
+      font-size: 0.88rem;
+    }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <header>
+      <div class="brand">
+        <h1>GestureVerse</h1>
+        <p>AI Hand Gesture Recognition &amp; ESP32 IoT Control Dashboard</p>
+      </div>
+      <div class="status-bar">
+        <span class="badge"><span id="dotCam" class="dot err"></span><span id="txtCam">Camera: Disconnected</span></span>
+        <span class="badge"><span id="dotAi" class="dot"></span><span id="txtAi">AI Model: Checking...</span></span>
+        <span class="badge"><span id="dotEsp" class="dot"></span><span id="txtEsp">ESP32: Disconnected</span></span>
+        <span class="badge"><span id="dotDb" class="dot"></span><span id="txtDb">MySQL: Disconnected</span></span>
+      </div>
+    </header>
+
+    <div id="errorBanner" class="error-banner"></div>
+
+    <div class="grid">
+      <!-- Left: Camera Feed -->
+      <section class="card">
+        <div class="card-header">
+          <h2 class="card-title">Live Browser Camera</h2>
+          <div class="controls">
+            <button id="btnStart" class="btn-primary">Start</button>
+            <button id="btnStop" class="btn-danger" disabled>Stop</button>
+          </div>
+        </div>
+        <div class="video-wrap">
+          <video id="video" autoplay playsinline muted></video>
+          <div id="videoPlaceholder" class="video-placeholder">
+            Click <strong>Start</strong> to enable your browser camera and begin real-time AI gesture recognition.
+          </div>
+        </div>
+        <canvas id="canvas" width="640" height="480" style="display:none;"></canvas>
+      </section>
+
+      <!-- Right: Recognition & LEDs -->
+      <section class="card">
+        <div class="card-header">
+          <h2 class="card-title">Recognition &amp; Hardware</h2>
+          <button id="btnReconnectEsp" class="btn-secondary">Reconnect ESP32</button>
+        </div>
+
+        <div class="gesture-box">
+          <div class="gesture-label">Recognized Gesture</div>
+          <div id="gestureValue" class="gesture-value">Waiting...</div>
+          <div class="conf-row">
+            <span>Confidence</span>
+            <span id="confValue">0.00%</span>
+          </div>
+          <div class="progress-track">
+            <div id="confBar" class="progress-fill"></div>
+          </div>
+        </div>
+
+        <div>
+          <div class="card-header" style="margin-bottom: 10px;">
+            <span class="gesture-label">4-LED Output State</span>
+            <span id="ledPatternText" class="gesture-label">Pattern: 0000 (0)</span>
+          </div>
+          <div class="leds-grid">
+            <div class="led-item"><div id="led1" class="led-bulb"></div><span class="led-name">LED 1</span></div>
+            <div class="led-item"><div id="led2" class="led-bulb"></div><span class="led-name">LED 2</span></div>
+            <div class="led-item"><div id="led3" class="led-bulb"></div><span class="led-name">LED 3</span></div>
+            <div class="led-item"><div id="led4" class="led-bulb"></div><span class="led-name">LED 4</span></div>
+          </div>
+        </div>
+
+        <div class="mapping-list">
+          <div class="mapping-item"><span>OPEN_PALM</span><strong>1111 (15)</strong></div>
+          <div class="mapping-item"><span>ONE_FINGER</span><strong>1000 (8)</strong></div>
+          <div class="mapping-item"><span>TWO_FINGERS</span><strong>1100 (12)</strong></div>
+          <div class="mapping-item"><span>THREE_FINGERS</span><strong>1110 (14)</strong></div>
+          <div class="mapping-item"><span>THUMBS_UP</span><strong>0101 (5)</strong></div>
+          <div class="mapping-item"><span>THUMBS_DOWN</span><strong>0000 (0)</strong></div>
+        </div>
+      </section>
+    </div>
+
+    <!-- Bottom: Gesture History -->
+    <section class="card">
+      <div class="card-header">
+        <h2 class="card-title">MySQL Gesture History</h2>
+        <button id="btnRefreshHistory" class="btn-secondary">Refresh</button>
+      </div>
+      <div class="table-wrap">
+        <table>
+          <thead>
+            <tr>
+              <th>ID</th>
+              <th>Gesture</th>
+              <th>Confidence</th>
+              <th>Detected At</th>
+            </tr>
+          </thead>
+          <tbody id="historyBody">
+            <tr><td colspan="4" style="color:var(--muted);">Loading history...</td></tr>
+          </tbody>
+        </table>
+      </div>
+    </section>
+  </div>
+
+  <script>
+    const video = document.getElementById('video');
+    const canvas = document.getElementById('canvas');
+    const ctx = canvas.getContext('2d');
+    const videoPlaceholder = document.getElementById('videoPlaceholder');
+    const errorBanner = document.getElementById('errorBanner');
+
+    const btnStart = document.getElementById('btnStart');
+    const btnStop = document.getElementById('btnStop');
+    const btnReconnectEsp = document.getElementById('btnReconnectEsp');
+    const btnRefreshHistory = document.getElementById('btnRefreshHistory');
+
+    const dotCam = document.getElementById('dotCam');
+    const txtCam = document.getElementById('txtCam');
+    const dotAi = document.getElementById('dotAi');
+    const txtAi = document.getElementById('txtAi');
+    const dotEsp = document.getElementById('dotEsp');
+    const txtEsp = document.getElementById('txtEsp');
+    const dotDb = document.getElementById('dotDb');
+    const txtDb = document.getElementById('txtDb');
+
+    const gestureValue = document.getElementById('gestureValue');
+    const confValue = document.getElementById('confValue');
+    const confBar = document.getElementById('confBar');
+    const ledPatternText = document.getElementById('ledPatternText');
+    const leds = [
+      document.getElementById('led1'),
+      document.getElementById('led2'),
+      document.getElementById('led3'),
+      document.getElementById('led4')
+    ];
+    const historyBody = document.getElementById('historyBody');
+
+    let stream = null;
+    let capturing = false;
+    let inFlight = false;
+
+    function showError(msg) {
+      if (!msg) {
+        errorBanner.style.display = 'none';
+        errorBanner.textContent = '';
+      } else {
+        errorBanner.style.display = 'block';
+        errorBanner.textContent = msg;
+      }
+    }
+
+    function setDot(dot, state) {
+      dot.className = 'dot ' + state;
+    }
+
+    function applyBackendState(data) {
+      setDot(dotAi, data.modelsLoaded ? 'ok' : 'err');
+      txtAi.textContent = data.modelsLoaded ? 'AI Model: Ready' : 'AI Model: Error';
+
+      setDot(dotEsp, data.espConnected ? 'ok' : 'err');
+      txtEsp.textContent = data.espConnected ? 'ESP32: Connected' : 'ESP32: Disconnected';
+
+      setDot(dotDb, data.dbConnected ? 'ok' : 'err');
+      txtDb.textContent = data.dbConnected ? 'MySQL: Connected' : 'MySQL: Disconnected';
+
+      gestureValue.textContent = data.gesture || 'Waiting...';
+      const pct = Math.max(0, Math.min(100, (data.confidence || 0) * 100));
+      confValue.textContent = pct.toFixed(2) + '%';
+      confBar.style.width = pct.toFixed(1) + '%';
+
+      if (Array.isArray(data.leds)) {
+        leds.forEach((el, idx) => {
+          el.classList.toggle('on', Boolean(data.leds[idx]));
+        });
+      }
+      ledPatternText.textContent =
+        `Pattern: ${data.ledBinary || '0000'} (${data.ledPattern ?? 0})`;
+
+      if (data.stabilized) {
+        loadHistory();
+      }
+    }
+
+    async function fetchStatus() {
+      try {
+        const res = await fetch('/api/status');
+        if (res.ok) {
+          applyBackendState(await res.json());
+        }
+      } catch (err) {
+        console.error('Status error:', err);
+      }
+    }
+
+    async function loadHistory() {
+      try {
+        const res = await fetch('/api/history');
+        if (!res.ok) return;
+        const data = await res.json();
+        if (!data.dbConnected) {
+          historyBody.innerHTML =
+            '<tr><td colspan="4" style="color:var(--muted);">MySQL database is not connected.</td></tr>';
+          return;
+        }
+        if (!data.items || data.items.length === 0) {
+          historyBody.innerHTML =
+            '<tr><td colspan="4" style="color:var(--muted);">No gesture history recorded yet.</td></tr>';
+          return;
+        }
+        historyBody.innerHTML = data.items.map(row => `
+          <tr>
+            <td>${row.id}</td>
+            <td><strong>${row.gesture}</strong></td>
+            <td>${(row.confidence * 100).toFixed(2)}%</td>
+            <td>${row.detectedAt}</td>
+          </tr>
+        `).join('');
+      } catch (err) {
+        console.error('History error:', err);
+      }
+    }
+
+    function releaseCameraTracks() {
+      if (stream) {
+        stream.getTracks().forEach(t => t.stop());
+        stream = null;
+      }
+      video.srcObject = null;
+      videoPlaceholder.style.display = 'block';
+    }
+
+    function setCameraStatus(connected, labelText) {
+      setDot(dotCam, connected ? 'ok' : 'err');
+      txtCam.textContent = labelText;
+    }
+
+    async function startCamera() {
+      showError('');
+
+      if (!window.isSecureContext) {
+        setCameraStatus(false, 'Camera: Disconnected');
+        showError('Camera access requires a secure context (HTTPS or http://localhost). Current origin: ' + window.location.origin);
+        return;
+      }
+
+      if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
+        setCameraStatus(false, 'Camera: Disconnected');
+        showError('Browser camera API (getUserMedia) is not supported in this browser.');
+        return;
+      }
+
+      try {
+        stream = await navigator.mediaDevices.getUserMedia({
+          video: { facingMode: 'user', width: { ideal: 640 }, height: { ideal: 480 } },
+          audio: false
+        });
+        video.srcObject = stream;
+        await video.play();
+
+        if (video.videoWidth > 0 && video.videoHeight > 0) {
+          canvas.width = video.videoWidth;
+          canvas.height = video.videoHeight;
+        }
+
+        stream.getVideoTracks().forEach(track => {
+          track.onended = () => {
+            if (capturing) {
+              stopCamera('Camera disconnected unexpectedly.');
+            }
+          };
+        });
+
+        videoPlaceholder.style.display = 'none';
+        setCameraStatus(true, 'Camera: Connected');
+      } catch (err) {
+        releaseCameraTracks();
+        const name = err && err.name ? err.name : '';
+        if (name === 'NotAllowedError' || name === 'PermissionDeniedError') {
+          setCameraStatus(false, 'Camera: Denied');
+          showError('Camera permission denied. Please allow camera access in your browser and click Start again.');
+        } else if (name === 'NotFoundError' || name === 'DevicesNotFoundError') {
+          setCameraStatus(false, 'Camera: Disconnected');
+          showError('No webcam detected on this device.');
+        } else if (name === 'NotReadableError' || name === 'TrackStartError') {
+          setCameraStatus(false, 'Camera: Disconnected');
+          showError('Webcam is busy or in use by another application (close JavaFX camera or other apps and retry).');
+        } else {
+          setCameraStatus(false, 'Camera: Disconnected');
+          showError('Unable to access camera: ' + (err && err.message ? err.message : String(err)));
+        }
+        return;
+      }
+
+      try {
+        const res = await fetch('/api/start', { method: 'POST' });
+        if (!res.ok) {
+          throw new Error('HTTP ' + res.status);
+        }
+        applyBackendState(await res.json());
+      } catch (err) {
+        releaseCameraTracks();
+        setCameraStatus(false, 'Camera: Disconnected');
+        showError('Cannot reach GestureVerse Java backend (' + window.location.origin + '). Make sure GestureVerseWebServer is running.');
+        return;
+      }
+
+      capturing = true;
+      btnStart.disabled = true;
+      btnStop.disabled = false;
+      requestAnimationFrame(captureLoop);
+    }
+
+    async function stopCamera(reason) {
+      capturing = false;
+      releaseCameraTracks();
+      setCameraStatus(false, 'Camera: Disconnected');
+      btnStart.disabled = false;
+      btnStop.disabled = true;
+      if (typeof reason === 'string' && reason) {
+        showError(reason);
+      }
+
+      try {
+        const res = await fetch('/api/stop', { method: 'POST' });
+        if (res.ok) {
+          applyBackendState(await res.json());
+        }
+      } catch (err) {
+        showError('Backend server unreachable while stopping recognition.');
+      }
+    }
+
+    function captureLoop() {
+      if (!capturing) return;
+
+      if (!inFlight && video.readyState >= 2) {
+        inFlight = true;
+        if (video.videoWidth > 0 && video.videoHeight > 0 &&
+            (canvas.width !== video.videoWidth || canvas.height !== video.videoHeight)) {
+          canvas.width = video.videoWidth;
+          canvas.height = video.videoHeight;
+        }
+        ctx.drawImage(video, 0, 0, canvas.width, canvas.height);
+        canvas.toBlob(async (blob) => {
+          try {
+            if (blob && capturing) {
+              const res = await fetch('/api/recognize', {
+                method: 'POST',
+                headers: { 'Content-Type': 'image/jpeg' },
+                body: blob
+              });
+              if (res.ok) {
+                applyBackendState(await res.json());
+              } else {
+                const errText = await res.text();
+                showError('Recognition error (' + res.status + '): ' + errText);
+              }
+            }
+          } catch (err) {
+            showError('Lost connection to GestureVerse backend (' + err.message + ').');
+          } finally {
+            inFlight = false;
+          }
+        }, 'image/jpeg', 0.8);
+      }
+
+      setTimeout(() => {
+        if (capturing) requestAnimationFrame(captureLoop);
+      }, 120);
+    }
+
+    btnStart.addEventListener('click', startCamera);
+    btnStop.addEventListener('click', stopCamera);
+    btnReconnectEsp.addEventListener('click', async () => {
+      try {
+        const res = await fetch('/api/esp32/reconnect', { method: 'POST' });
+        if (res.ok) applyBackendState(await res.json());
+      } catch (err) {
+        console.error('Reconnect error:', err);
+      }
+    });
+    btnRefreshHistory.addEventListener('click', loadHistory);
+
+    fetchStatus();
+    loadHistory();
+    setInterval(fetchStatus, 3000);
+  </script>
+</body>
+</html>
