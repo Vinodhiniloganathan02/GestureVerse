@@ -1,0 +1,22 @@
+# Compiled files
+bin/
+target/
+build/
+
+# Secrets and environment files
+.env
+.env.*
+!.env.example
+
+# Logs
+*.log
+hs_err_pid*.log
+
+# IDE files
+.idea/
+.vscode/
+.settings/
+
+# OS files
+.DS_Store
+Thumbs.db
