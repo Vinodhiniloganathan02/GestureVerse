@@ -517,10 +517,28 @@
         loadHistory();
       }
     }
+    const API_BASE = 'https://test-programme-bufing-repeat.trycloudflare.com';
 
+async function apiFetch(path, options = {}) {
+  let token = sessionStorage.getItem('gestureverse_token');
+
+  if (!token) {
+    token = prompt('Enter GestureVerse access password:');
+    if (!token) throw new Error('Access password required');
+    sessionStorage.setItem('gestureverse_token', token);
+  }
+
+  const headers = new Headers(options.headers || {});
+  headers.set('Authorization', `Bearer ${token}`);
+
+  return fetch(`${API_BASE}${path}`, {
+    ...options,
+    headers
+  });
+}
     async function fetchStatus() {
       try {
-        const res = await fetch('/api/status');
+        const res = await apiFetch('/api/status');
         if (res.ok) {
           applyBackendState(await res.json());
         }
@@ -531,7 +549,7 @@
 
     async function loadHistory() {
       try {
-        const res = await fetch('/api/history');
+        const res = await apiFetch('/api/history');
         if (!res.ok) return;
         const data = await res.json();
         if (!data.dbConnected) {
@@ -629,7 +647,7 @@
       }
 
       try {
-        const res = await fetch('/api/start', { method: 'POST' });
+        const res = await apiFetch('/api/start', { method: 'POST' });
         if (!res.ok) {
           throw new Error('HTTP ' + res.status);
         }
@@ -658,7 +676,7 @@
       }
 
       try {
-        const res = await fetch('/api/stop', { method: 'POST' });
+        const res = await apiFetch('/api/stop', { method: 'POST' });
         if (res.ok) {
           applyBackendState(await res.json());
         }
@@ -681,7 +699,7 @@
         canvas.toBlob(async (blob) => {
           try {
             if (blob && capturing) {
-              const res = await fetch('/api/recognize', {
+              const res = await apiFetch('/api/recognize', {
                 method: 'POST',
                 headers: { 'Content-Type': 'image/jpeg' },
                 body: blob
@@ -710,7 +728,7 @@
     btnStop.addEventListener('click', stopCamera);
     btnReconnectEsp.addEventListener('click', async () => {
       try {
-        const res = await fetch('/api/esp32/reconnect', { method: 'POST' });
+        const res = await apiFetch('/api/esp32/reconnect', { method: 'POST' });
         if (res.ok) applyBackendState(await res.json());
       } catch (err) {
         console.error('Reconnect error:', err);

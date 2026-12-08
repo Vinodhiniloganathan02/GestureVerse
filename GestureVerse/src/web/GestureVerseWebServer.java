@@ -1,6 +1,7 @@
 package web;
 
 import app.AppConfig;
+import com.sun.net.httpserver.HttpHandler;
 import com.sun.net.httpserver.HttpExchange;
 import com.sun.net.httpserver.HttpServer;
 import database.DatabaseManager;
@@ -34,13 +35,9 @@ public class GestureVerseWebServer implements AutoCloseable {
             DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm:ss");
 
     static {
-        try {
-            System.loadLibrary(Core.NATIVE_LIBRARY_NAME);
-        } catch (UnsatisfiedLinkError e) {
-            System.load(
-                    "C:\\Users\\lvino\\Downloads\\opencv\\build\\java\\x64\\opencv_java4140.dll"
-            );
-        }
+    	    System.loadLibrary(Core.NATIVE_LIBRARY_NAME);
+    	
+        
     }
 
     private final GestureRecognizer recognizer = new GestureRecognizer();
@@ -81,12 +78,12 @@ public class GestureVerseWebServer implements AutoCloseable {
         server.setExecutor(Executors.newVirtualThreadPerTaskExecutor());
 
         server.createContext("/", this::handleIndex);
-        server.createContext("/api/status", this::handleStatus);
-        server.createContext("/api/start", this::handleStart);
-        server.createContext("/api/stop", this::handleStop);
-        server.createContext("/api/recognize", this::handleRecognize);
-        server.createContext("/api/history", this::handleHistory);
-        server.createContext("/api/esp32/reconnect", this::handleEspReconnect);
+        server.createContext("/api/status", requireApiToken(this::handleStatus));
+        server.createContext("/api/start", requireApiToken(this::handleStart));
+        server.createContext("/api/stop", requireApiToken(this::handleStop));
+        server.createContext("/api/recognize", requireApiToken(this::handleRecognize));
+        server.createContext("/api/history", requireApiToken(this::handleHistory));
+        server.createContext("/api/esp32/reconnect", requireApiToken(this::handleEspReconnect));
 
         server.start();
         System.out.println(
@@ -409,17 +406,44 @@ public class GestureVerseWebServer implements AutoCloseable {
             case UNKNOWN -> new LEDPattern(0);
         };
     }
+    private static HttpHandler requireApiToken(HttpHandler next) {
+        return exchange -> {
+            if ("OPTIONS".equalsIgnoreCase(exchange.getRequestMethod())) {
+                handleCorsPreflight(exchange);
+                return;
+            }
 
+            String expected = System.getenv("GESTUREVERSE_API_TOKEN");
+            String auth = exchange.getRequestHeaders().getFirst("Authorization");
+
+            String supplied = auth != null && auth.startsWith("Bearer ")
+                    ? auth.substring(7) : "";
+
+            boolean valid = expected != null && !expected.isBlank()
+                    && java.security.MessageDigest.isEqual(
+                            expected.getBytes(StandardCharsets.UTF_8),
+                            supplied.getBytes(StandardCharsets.UTF_8));
+
+            if (!valid) {
+                sendJson(exchange, 401, "{\"error\":\"Unauthorized\"}");
+                return;
+            }
+
+            next.handle(exchange);
+        };
+    }
     private static boolean handleCorsPreflight(HttpExchange exchange)
             throws IOException {
         if (!"OPTIONS".equalsIgnoreCase(exchange.getRequestMethod())) {
             return false;
         }
-        exchange.getResponseHeaders().set("Access-Control-Allow-Origin", "*");
+        exchange.getResponseHeaders().set(
+                "Access-Control-Allow-Origin",
+                "https://vinodhiniloganathan02.github.io");
         exchange.getResponseHeaders().set(
                 "Access-Control-Allow-Methods", "GET, POST, OPTIONS");
         exchange.getResponseHeaders().set(
-                "Access-Control-Allow-Headers", "Content-Type");
+        		"Access-Control-Allow-Headers", "Content-Type, Authorization");
         exchange.sendResponseHeaders(204, -1);
         exchange.close();
         return true;
@@ -439,11 +463,13 @@ public class GestureVerseWebServer implements AutoCloseable {
         exchange.getResponseHeaders().set(
                 "Content-Type", "application/json; charset=UTF-8");
         exchange.getResponseHeaders().set("Cache-Control", "no-store");
-        exchange.getResponseHeaders().set("Access-Control-Allow-Origin", "*");
+        exchange.getResponseHeaders().set(
+                "Access-Control-Allow-Origin",
+                "https://vinodhiniloganathan02.github.io");
         exchange.getResponseHeaders().set(
                 "Access-Control-Allow-Methods", "GET, POST, OPTIONS");
         exchange.getResponseHeaders().set(
-                "Access-Control-Allow-Headers", "Content-Type");
+        		"Access-Control-Allow-Headers", "Content-Type, Authorization");
         exchange.sendResponseHeaders(status, bytes.length);
         try (OutputStream os = exchange.getResponseBody()) {
             os.write(bytes);
